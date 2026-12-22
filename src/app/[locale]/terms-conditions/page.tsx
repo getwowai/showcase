@@ -121,8 +121,8 @@ export default function TermsConditions() {
                 style={{ color: "#2563eb", textDecoration: "underline" }}
               >
                 {locale === "ar"
-                  ? "https://getwow.ai/ar/privacy"
-                  : "https://getwow.ai/en/privacy"}
+                  ? "https://www.getwow.ai/ar/privacy"
+                  : "https://www.getwow.ai/en/privacy"}
               </Link>
             </p>
             <p>{t("dataPrivacy.consent")}</p>

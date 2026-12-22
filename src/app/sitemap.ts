@@ -1,7 +1,7 @@
 import { MetadataRoute } from "next";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = "https://getwow.ai";
+  const baseUrl = "https://www.getwow.ai";
 
   // Define all your localized routes
   const locales = ["en", "ar"];
