@@ -5,7 +5,9 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/config.ts");
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  /* config options here */
+  // Standalone output only for the Azure image (Dockerfile sets STANDALONE=1);
+  // Render's `next start` build is unchanged.
+  ...(process.env.STANDALONE === "1" ? { output: "standalone" } : {}),
   images: {
     domains: ["img.clerk.com"],
   },

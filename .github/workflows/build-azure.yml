@@ -1,0 +1,88 @@
+name: Build image (Azure)
+
+# Builds the getwow.ai site and pushes it to the Azure Container Registry as
+# sites-showcase:<7-char sha>. Manual only (Actions → Build image (Azure) →
+# Run workflow, or `gh workflow run build-azure.yml`). It deploys nothing:
+# getwowai/devops azure/cluster (sites.tf) runs the site and pins the tag, so
+# a deploy is a reviewed tfvars change there.
+#
+# Sign-in is OIDC: GitHub issues a short-lived token for this run and Azure
+# accepts it only for this repository's `azure-production` environment
+# (devops azure/platform sites.tf). The identity can push images and nothing
+# else. No secret is stored in GitHub.
+#
+# Environment `azure-production` variables:
+#   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, ACR_LOGIN_SERVER
+#   and the site's browser-public build values (NEXT_PUBLIC_*), copied from
+#   Render. They are inlined into the browser bundle: never put a secret in one.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: build-azure
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment: azure-production
+    timeout-minutes: 30
+    env:
+      REGISTRY: ${{ vars.ACR_LOGIN_SERVER }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check the environment's variables
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+        run: |
+          missing=0
+          for v in REGISTRY AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY; do
+            [ -n "${!v}" ] || { echo "::error::Variable $v is not set on the azure-production environment"; missing=1; }
+          done
+          exit $missing
+
+      - name: Sign in to Azure (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign in to the container registry
+        run: az acr login --name "${REGISTRY%%.*}"
+
+      - name: Build and push
+        env:
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://www.getwow.ai' }}
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+          NEXT_PUBLIC_SENTRY_DSN: ${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+          NEXT_PUBLIC_MIXPANEL_TOKEN: ${{ vars.NEXT_PUBLIC_MIXPANEL_TOKEN }}
+          NEXT_PUBLIC_GA_ID: ${{ vars.NEXT_PUBLIC_GA_ID }}
+          NEXT_PUBLIC_WOW_APP_URL: ${{ vars.NEXT_PUBLIC_WOW_APP_URL }}
+          NEXT_PUBLIC_DEFAULT_LANDING_VARIANT: ${{ vars.NEXT_PUBLIC_DEFAULT_LANDING_VARIANT }}
+          NEXT_PUBLIC_FORCE_VARIANT_OVERRIDE: ${{ vars.NEXT_PUBLIC_FORCE_VARIANT_OVERRIDE }}
+          NEXT_PUBLIC_WEBINAR_DATETIME: ${{ vars.NEXT_PUBLIC_WEBINAR_DATETIME }}
+        run: |
+          TAG="${GITHUB_SHA::7}"
+          IMAGE="$REGISTRY/sites-showcase:$TAG"
+          docker buildx build --platform linux/amd64 --push \
+            --build-arg NEXT_PUBLIC_SITE_URL \
+            --build-arg NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY \
+            --build-arg NEXT_PUBLIC_SENTRY_DSN \
+            --build-arg NEXT_PUBLIC_MIXPANEL_TOKEN \
+            --build-arg NEXT_PUBLIC_GA_ID \
+            --build-arg NEXT_PUBLIC_WOW_APP_URL \
+            --build-arg NEXT_PUBLIC_DEFAULT_LANDING_VARIANT \
+            --build-arg NEXT_PUBLIC_FORCE_VARIANT_OVERRIDE \
+            --build-arg NEXT_PUBLIC_WEBINAR_DATETIME \
+            -t "$IMAGE" .
+          echo "Pushed \`$IMAGE\`. Deploy it by setting the showcase image_tag to \`$TAG\` in devops azure/cluster/environments/production.tfvars." >> "$GITHUB_STEP_SUMMARY"
