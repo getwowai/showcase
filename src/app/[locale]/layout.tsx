@@ -81,7 +81,7 @@ export async function generateMetadata({ params }: LocaleLayoutProps) {
 
   const title = t("metaTitle");
   const description = t("metaDescription");
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://getwow.ai";
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.getwow.ai";
   const ogImage = `${siteUrl}/brand-assets/logos/primary/wow-ai-primary-logo.png`;
 
   return {

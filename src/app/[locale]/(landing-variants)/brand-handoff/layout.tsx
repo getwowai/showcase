@@ -28,7 +28,7 @@ export async function generateMetadata({
 
   const title = t("metaTitle");
   const description = t("metaDescription");
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://getwow.ai";
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.getwow.ai";
 
   return {
     title,
